@@ -16,6 +16,7 @@ from common.helpers.string_utils import urlsafe_base64_encode, force_bytes
 from common.helpers.string_utils import force_str, urlsafe_base64_decode
 from common.helpers.exceptions import InputValidationError, APIException
 from common.helpers.auth import generate_access_token
+from common.helpers import totp
 
 
 class AuthService:
@@ -108,22 +109,22 @@ class AuthService:
             logger.info(confirmation_link)
             self.message_sender.send_message(self.EMAIL_TRANSMITTER_QUEUE_NAME, message)
 
-    def login_user_by_email_password(self, email: str, password: str):
+    def login_user_by_email_password(self, email: str, password: str, totp_code: str = None, backup_code: str = None):
         email_obj = self.email_service.get_email_by_email_address(email)
 
         if not email_obj:
             raise InputValidationError("Email is not registered.")
-        
+
         login_method = self.login_method_service.get_login_method_by_email_id(email_obj.entity_id)
-        
+
         if not login_method:
             raise InputValidationError("Login method not found for this email.")
-        
+
         # Check if this is an OAuth account
         if login_method.is_oauth_method:
             provider_name = login_method.oauth_provider_name or "OAuth provider"
             raise InputValidationError(f"This account was created using {provider_name}. Please use the {provider_name} sign-in option instead of email/password.")
-        
+
         # Check if password is None (shouldn't happen for email/password accounts, but safety check)
         if not login_method.password:
             raise InputValidationError("This account does not have a password set. Please use the appropriate sign-in method.")
@@ -135,6 +136,25 @@ class AuthService:
 
         if not person or not email:
             raise InputValidationError("Could not find complete user profile for this link.")
+
+        # Check if 2FA is enabled for this user
+        if person.has_2fa_enabled:
+            # 2FA is enabled, verify code
+            if not totp_code and not backup_code:
+                raise InputValidationError("2FA is enabled. Please provide a TOTP code or backup code.")
+
+            # Try TOTP code first
+            if totp_code:
+                if not totp.verify_totp_code(person.totp_secret, totp_code):
+                    raise InputValidationError("Invalid 2FA code.")
+            # Try backup code
+            elif backup_code:
+                is_valid, updated_hash = totp.verify_backup_code(person.backup_codes_hash, backup_code)
+                if not is_valid:
+                    raise InputValidationError("Invalid backup code.")
+                # Update backup codes hash (remove used code)
+                person.backup_codes_hash = updated_hash
+                self.person_service.save_person(person)
 
         access_token, expiry = generate_access_token(login_method, person=person, email=email_obj)
 

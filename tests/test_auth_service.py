@@ -177,6 +177,7 @@ class TestLoginUserByEmailPassword:
 
         mock_person_service = mock_person_service_class.return_value
         person = MagicMock(entity_id="person-123", first_name="John", last_name="Doe")
+        person.has_2fa_enabled = False  # Disable 2FA for this test
         mock_person_service.get_person_by_id.return_value = person
 
         mock_check_password.return_value = True
@@ -366,6 +367,7 @@ class TestLoginUserByOAuth:
 
         mock_person_service = mock_person_service_class.return_value
         person = MagicMock(entity_id="person-123", first_name="John", last_name="Doe")
+        person.has_2fa_enabled = False  # Disable 2FA for this test
         mock_person_service.get_person_by_id.return_value = person
 
         mock_login_method_service = mock_login_method_service_class.return_value
@@ -1018,6 +1020,7 @@ class TestOAuthLoginEdgeCases:
 
         mock_person_service = mock_person_service_class.return_value
         person = MagicMock(entity_id="person-123", first_name="John", last_name="Doe")
+        person.has_2fa_enabled = False  # Disable 2FA for this test
         mock_person_service.get_person_by_id.return_value = person
 
         mock_login_method_service = mock_login_method_service_class.return_value
@@ -1059,6 +1062,7 @@ class TestOAuthLoginEdgeCases:
 
         mock_person_service = mock_person_service_class.return_value
         person = MagicMock(entity_id="person-123", first_name="John", last_name="Doe")
+        person.has_2fa_enabled = False  # Disable 2FA for this test
         mock_person_service.get_person_by_id.return_value = person
 
         mock_login_method_service = mock_login_method_service_class.return_value
